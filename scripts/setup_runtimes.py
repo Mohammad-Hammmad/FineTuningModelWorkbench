@@ -24,25 +24,26 @@ def run(cmd: list[str]) -> None:
 
 
 def download_gguf() -> None:
+    from huggingface_hub import hf_hub_download
     dest = MODELS / "llamacpp"
     dest.mkdir(parents=True, exist_ok=True)
     if (dest / GGUF_FILE).exists():
         print(f"✓ {GGUF_FILE} already present")
         return
-    run([sys.executable, "-m", "huggingface_hub.commands.huggingface_cli",
-         "download", GGUF_REPO, GGUF_FILE, "--local-dir", str(dest)])
+    hf_hub_download(repo_id=GGUF_REPO, filename=GGUF_FILE,
+                    local_dir=str(dest))
 
 
 def download_litertlm() -> None:
+    from huggingface_hub import snapshot_download
     dest = MODELS / "litertlm"
     dest.mkdir(parents=True, exist_ok=True)
     existing = list(dest.glob("*.litertlm"))
     if existing:
         print(f"✓ litertlm model already present: {existing[0].name}")
         return
-    run([sys.executable, "-m", "huggingface_hub.commands.huggingface_cli",
-         "download", LITERTLM_REPO, "--local-dir", str(dest),
-         "--include", "*.litertlm"])
+    snapshot_download(repo_id=LITERTLM_REPO, local_dir=str(dest),
+                      allow_patterns=["*.litertlm"])
 
 
 def download_llamacpp_binary() -> None:
@@ -57,9 +58,16 @@ def download_llamacpp_binary() -> None:
     data = urllib.request.urlopen(LLAMACPP_ZIP_URL).read()
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         z.extractall(bin_dir)
+    # The pinned b9219 zip is flat (llama-cli.exe + all DLLs directly in bin_dir).
+    # Fallback: if a future build nests binaries in a subfolder, move the ENTIRE
+    # contents of the folder containing llama-cli.exe up to bin_dir so the exe's
+    # DLLs (ggml.dll, llama.dll, ...) stay beside it. Moving only the exe breaks it.
     if not (bin_dir / "llama-cli.exe").exists():
-        for p in bin_dir.rglob("llama-cli.exe"):
-            p.replace(bin_dir / "llama-cli.exe")
+        found = next(bin_dir.rglob("llama-cli.exe"), None)
+        if found is None:
+            raise SystemExit("llama-cli.exe not found in the downloaded zip.")
+        for item in found.parent.iterdir():
+            item.replace(bin_dir / item.name)
 
 
 def install_litertlm_cli() -> None:
@@ -74,19 +82,26 @@ def install_litertlm_cli() -> None:
         run(["uv", "tool", "install", "litert-lm"])
     except FileNotFoundError:
         run([sys.executable, "-m", "pip", "install", "uv"])
-        run([sys.executable, "-m", "uv", "tool", "install", "litert-lm"])
+        uv_bin = Path(sys.executable).parent / (
+            "uv.exe" if sys.platform == "win32" else "uv")
+        run([str(uv_bin), "tool", "install", "litert-lm"])
 
 
 def verify() -> None:
     from benchmark.paths import Paths
     p = Paths(root=ROOT)
+    litertlm_files = list((MODELS / "litertlm").glob("*.litertlm"))
     checks = {
         "GGUF model": p.gguf_model.exists(),
         "llama-cli.exe": p.llamacpp_bin.exists(),
-        "litertlm model": any((MODELS / "litertlm").glob("*.litertlm")),
+        "litertlm model": bool(litertlm_files),
     }
     for name, ok in checks.items():
         print(f"{'✓' if ok else '✗'} {name}")
+    if litertlm_files:
+        print(f"  litertlm file present: {litertlm_files[0].name}")
+        # NOTE: benchmark/paths.py hardcodes 'gemma-4-E4B-it.litertlm'. If the
+        # name above differs, Task 10 must reconcile paths.py.litertlm_model.
     if not all(checks.values()):
         raise SystemExit("Setup incomplete — fix the ✗ items above.")
     print("\nAll runtime artifacts present. Ready to benchmark.")
