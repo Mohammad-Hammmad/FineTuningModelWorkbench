@@ -81,3 +81,15 @@ def test_print_table_returns_verdict_string():
     assert "litert-lm" in text
     assert "steady_ram" in text
     assert "Verdict" in text
+
+
+def test_print_table_handles_none_row():
+    from benchmark.report import print_table
+    summary = [
+        {"runtime": "mlx", "n_ok_runs": 0, "load_peak": None,
+         "gen_peak": None, "steady_ram": None, "peak_ram": None},
+    ]
+    text = print_table(summary)
+    assert "mlx" in text
+    assert "None" in text
+    assert "insufficient" in text
