@@ -24,7 +24,7 @@ def test_litertlm_command_uses_cpu_backend(tmp_path):
     r = LiteRtLmRunner()
     w = Workload(prompt="hi", max_new_tokens=256)
     cmd = r.build_command(_paths(tmp_path), w)
-    assert "litert-lm" in cmd[0]
+    assert cmd[0] == "litert-lm"
     assert "--backend=cpu" in cmd
     assert any("--max_decode_steps=256" == c for c in cmd)
     assert "hi" in " ".join(cmd)
