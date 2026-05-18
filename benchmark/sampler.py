@@ -55,6 +55,9 @@ class RamSampler:
             self._stop.wait(self._interval)
 
     def start(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            raise RuntimeError("RamSampler.start() called while already running")
+        self._samples.clear()
         self._t0 = self._clock()
         self._stop.clear()
         self._thread = threading.Thread(target=self._loop, daemon=True)
@@ -68,4 +71,5 @@ class RamSampler:
 
     @property
     def samples(self) -> list[dict]:
+        # list() is an atomic snapshot under CPython's GIL; sufficient for this use.
         return list(self._samples)

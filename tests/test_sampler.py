@@ -1,4 +1,7 @@
 import time
+
+import pytest
+
 from benchmark.sampler import RamSampler
 
 
@@ -37,3 +40,14 @@ def test_stop_is_idempotent():
     s.start()
     s.stop()
     s.stop()  # must not raise
+
+
+def test_start_clears_prior_samples_and_blocks_double_start():
+    s = RamSampler(read_ram=lambda: 1.0, interval=0.01)
+    s.capture_once()                 # a stale sample from direct use
+    assert len(s.samples) == 1
+    s.start()                        # must clear the stale sample
+    with pytest.raises(RuntimeError):
+        s.start()                    # second start while running -> RuntimeError
+    s.stop()
+    assert all(x["ram_mb"] == 1.0 for x in s.samples)
