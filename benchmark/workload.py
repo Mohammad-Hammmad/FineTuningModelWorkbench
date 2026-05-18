@@ -1,3 +1,4 @@
+"""Fixed, deterministic benchmark workload definition."""
 from dataclasses import dataclass
 
 PROMPT = (
