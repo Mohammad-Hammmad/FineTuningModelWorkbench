@@ -120,3 +120,23 @@ def test_run_once_closes_pipes(tmp_path):
     )
     assert fake.stdout.closed is True
     assert fake.stderr.closed is True
+
+
+def test_run_benchmark_does_n_runs_per_runtime(tmp_path):
+    from benchmark.orchestrator import run_benchmark
+
+    calls = {"n": 0}
+
+    def fake_run_once(runner, paths, workload, run_idx, **kw):
+        calls["n"] += 1
+        return RunResult(runtime=runner.name, run_idx=run_idx,
+                         status="ok", phase_detected=True,
+                         samples=[{"t_ms": 0.0, "ram_mb": 1.0, "phase": "load"}])
+
+    results = run_benchmark(
+        LlamaCppRunner(), Paths(root=tmp_path), Workload(n_runs=3),
+        run_once_fn=fake_run_once,
+    )
+    assert calls["n"] == 3
+    assert [r.run_idx for r in results] == [0, 1, 2]
+    assert all(r.runtime == "llama.cpp" for r in results)

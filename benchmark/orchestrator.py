@@ -79,3 +79,11 @@ def run_once(runner: Runner, paths: Paths, workload: Workload, run_idx: int,
         phase_detected=phase_detected if status == "ok" else False,
         samples=sampler.samples, error=error,
     )
+
+
+def run_benchmark(runner: Runner, paths: Paths, workload: Workload,
+                  *, run_once_fn=run_once) -> list[RunResult]:
+    results: list[RunResult] = []
+    for i in range(workload.n_runs):
+        results.append(run_once_fn(runner, paths, workload, i))
+    return results
