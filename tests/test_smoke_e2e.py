@@ -28,6 +28,8 @@ def test_full_pipeline_with_dummy_runtime(tmp_path: Path):
 
     write_timeline_csv(results, paths.results / "ram_timeline.csv")
     summary = summarize(results)
+    assert all(len(r.samples) > 0 for r in results)
+    assert summary[0]["n_ok_runs"] == 2
     write_summary_csv(summary, paths.results / "summary.csv")
     assert (paths.results / "ram_timeline.csv").exists()
     assert (paths.results / "summary.csv").exists()
