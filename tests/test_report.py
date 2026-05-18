@@ -49,3 +49,12 @@ def test_write_timeline_and_summary_csv(tmp_path: Path):
     with open(su) as f:
         srows = list(csv.DictReader(f))
     assert srows[0]["runtime"] == "llama.cpp"
+
+
+def test_summarize_all_failed_runtime():
+    bad = RunResult(runtime="mlx", run_idx=0, status="failed",
+                     phase_detected=False, samples=[], error="oom")
+    row = next(r for r in summarize([bad]) if r["runtime"] == "mlx")
+    assert row["n_ok_runs"] == 0
+    assert row["load_peak"] is None
+    assert row["peak_ram"] is None
