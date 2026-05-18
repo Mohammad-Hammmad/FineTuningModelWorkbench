@@ -33,6 +33,9 @@ def _default_make_sampler(pid: int) -> RamSampler:
 def run_once(runner: Runner, paths: Paths, workload: Workload, run_idx: int,
              *, popen=subprocess.Popen, make_sampler=_default_make_sampler) -> RunResult:
     cmd = runner.build_command(paths, workload)
+    # Known v1 limitation: no subprocess timeout. A hung runtime blocks the
+    # stdout loop indefinitely. Acceptable because generation is bounded by
+    # --n-predict/--max_decode_steps and runs are user-supervised (Task 10).
     proc = popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                  bufsize=1)
     sampler = make_sampler(proc.pid)
@@ -40,13 +43,15 @@ def run_once(runner: Runner, paths: Paths, workload: Workload, run_idx: int,
 
     phase_detected = False
     stderr_tail: list[str] = []
+    stderr_lock = threading.Lock()
 
     def drain_stderr():
         try:
             for line in proc.stderr:        # logs only; not generated text
-                stderr_tail.append(line)
-                if len(stderr_tail) > 50:
-                    stderr_tail.pop(0)
+                with stderr_lock:
+                    stderr_tail.append(line)
+                    if len(stderr_tail) > 50:
+                        stderr_tail.pop(0)
         except Exception:
             pass
 
@@ -59,12 +64,16 @@ def run_once(runner: Runner, paths: Paths, workload: Workload, run_idx: int,
                 sampler.set_phase("generate")
                 phase_detected = True
     finally:
+        proc.stdout.close()
         returncode = proc.wait()
         sampler.stop()
         err_thread.join(timeout=2)
+        proc.stderr.close()
 
+    with stderr_lock:
+        stderr_text = "".join(stderr_tail)[-2000:]
     status = "ok" if returncode == 0 else "failed"
-    error = None if status == "ok" else "".join(stderr_tail)[-2000:]
+    error = None if status == "ok" else stderr_text
     return RunResult(
         runtime=runner.name, run_idx=run_idx, status=status,
         phase_detected=phase_detected if status == "ok" else False,

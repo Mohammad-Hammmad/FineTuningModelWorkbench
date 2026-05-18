@@ -5,13 +5,24 @@ from benchmark.runners import LlamaCppRunner
 from benchmark.workload import Workload
 
 
+class _FakeStream:
+    def __init__(self, lines):
+        self._it = iter(lines)
+        self.closed = False
+
+    def __iter__(self):
+        return self._it
+
+    def close(self):
+        self.closed = True
+
+
 class FakeProc:
     """Minimal stand-in for subprocess.Popen."""
     def __init__(self, stdout_lines, returncode=0):
         self.pid = 4321
-        self._stdout = iter(stdout_lines)
-        self.stdout = self._stdout
-        self.stderr = iter(["loading model...\n", "done init\n"])
+        self.stdout = _FakeStream(stdout_lines)
+        self.stderr = _FakeStream(["loading model...\n", "done init\n"])
         self.returncode = returncode
         self._waited = False
 
@@ -72,3 +83,40 @@ def test_run_once_marks_failed_on_nonzero_exit(tmp_path):
     )
     assert result.status == "failed"
     assert result.phase_detected is False
+
+
+def test_run_once_captures_stderr_on_failure(tmp_path):
+    fake = FakeProc(stdout_lines=[], returncode=1)
+    result = run_once(
+        LlamaCppRunner(), Paths(root=tmp_path), Workload(prompt="x"),
+        run_idx=0,
+        popen=lambda *a, **k: fake,
+        make_sampler=lambda pid: FakeSampler(),
+    )
+    assert result.status == "failed"
+    assert result.error is not None
+    assert "loading model" in result.error
+
+
+def test_run_once_blank_stdout_does_not_flip_phase(tmp_path):
+    fake = FakeProc(stdout_lines=["\n", "   \n"])
+    result = run_once(
+        LlamaCppRunner(), Paths(root=tmp_path), Workload(prompt="x"),
+        run_idx=0,
+        popen=lambda *a, **k: fake,
+        make_sampler=lambda pid: FakeSampler(),
+    )
+    assert result.status == "ok"
+    assert result.phase_detected is False
+
+
+def test_run_once_closes_pipes(tmp_path):
+    fake = FakeProc(stdout_lines=["hi\n"])
+    run_once(
+        LlamaCppRunner(), Paths(root=tmp_path), Workload(prompt="x"),
+        run_idx=0,
+        popen=lambda *a, **k: fake,
+        make_sampler=lambda pid: FakeSampler(),
+    )
+    assert fake.stdout.closed is True
+    assert fake.stderr.closed is True
