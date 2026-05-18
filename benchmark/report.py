@@ -66,3 +66,54 @@ def write_summary_csv(summary: list[dict], path: Path) -> None:
         w.writeheader()
         for row in summary:
             w.writerow(row)
+
+
+def make_chart(results: list[RunResult], path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(9, 5))
+    seen = set()
+    for r in results:
+        if r.runtime in seen or not r.samples:
+            continue
+        seen.add(r.runtime)                       # one representative run/runtime
+        xs = [s["t_ms"] for s in r.samples]
+        ys = [s["ram_mb"] for s in r.samples]
+        ax.plot(xs, ys, label=r.runtime)
+    ax.set_xlabel("time (ms)")
+    ax.set_ylabel("RAM (MB)")
+    ax.set_title("Gemma 4 E4B — RAM over time (CPU, text gen)")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def print_table(summary: list[dict]) -> str:
+    lines = [
+        f"{'runtime':<12} {'load_peak':>10} {'gen_peak':>10} "
+        f"{'steady_ram':>11} {'peak_ram':>10}"
+    ]
+    for row in summary:
+        lines.append(
+            f"{row['runtime']:<12} {row['load_peak']!s:>10} "
+            f"{row['gen_peak']!s:>10} {row['steady_ram']!s:>11} "
+            f"{row['peak_ram']!s:>10}"
+        )
+    rated = [r for r in summary if r.get("steady_ram") is not None]
+    if len(rated) >= 2:
+        leaner = min(rated, key=lambda r: r["steady_ram"])
+        other = max(rated, key=lambda r: r["steady_ram"])
+        delta = other["steady_ram"] - leaner["steady_ram"]
+        lines.append(
+            f"Verdict: {leaner['runtime']} uses {delta:.0f} MB less steady "
+            f"RAM -> better fit for a constrained phone RAM budget."
+        )
+    else:
+        lines.append("Verdict: insufficient successful runs to compare.")
+    text = "\n".join(lines)
+    print(text)
+    return text

@@ -58,3 +58,26 @@ def test_summarize_all_failed_runtime():
     assert row["n_ok_runs"] == 0
     assert row["load_peak"] is None
     assert row["peak_ram"] is None
+
+
+def test_make_chart_writes_png(tmp_path: Path):
+    from benchmark.report import make_chart
+    results = [_result("llama.cpp", 0, [3000, 3100]),
+               _result("litert-lm", 0, [2000, 2100])]
+    out = tmp_path / "chart.png"
+    make_chart(results, out)
+    assert out.exists() and out.stat().st_size > 0
+
+
+def test_print_table_returns_verdict_string():
+    from benchmark.report import print_table
+    summary = [
+        {"runtime": "llama.cpp", "n_ok_runs": 3, "load_peak": 1500.0,
+         "gen_peak": 3200.0, "steady_ram": 3100.0, "peak_ram": 3300.0},
+        {"runtime": "litert-lm", "n_ok_runs": 3, "load_peak": 1200.0,
+         "gen_peak": 2200.0, "steady_ram": 2050.0, "peak_ram": 2300.0},
+    ]
+    text = print_table(summary)
+    assert "litert-lm" in text
+    assert "steady_ram" in text
+    assert "Verdict" in text
