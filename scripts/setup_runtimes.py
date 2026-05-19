@@ -18,6 +18,11 @@ for _s in (sys.stdout, sys.stderr):
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
 
+# Running as `python scripts/setup_runtimes.py` puts scripts/ (not the project
+# root) on sys.path, so `import benchmark` in verify() would fail. Add ROOT.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 # Resolved from github.com/ggml-org/llama.cpp/releases/latest (Task 8 Step 1):
 # Asset: llama-b9219-bin-win-cpu-x64.zip  (build b9219, downloaded 2026-05-19)
 LLAMACPP_ZIP_URL = "https://github.com/ggml-org/llama.cpp/releases/download/b9219/llama-b9219-bin-win-cpu-x64.zip"
