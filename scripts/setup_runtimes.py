@@ -6,6 +6,15 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+# The script prints ✓/✗/›/— status glyphs. A Windows console defaults to
+# cp1252, which cannot encode them and would crash on the first print.
+# Force UTF-8 (replace, never crash) for both streams.
+for _s in (sys.stdout, sys.stderr):
+    try:
+        _s.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 ROOT = Path(__file__).resolve().parents[1]
 MODELS = ROOT / "models"
 
