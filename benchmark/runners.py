@@ -29,12 +29,14 @@ class LlamaCppRunner(Runner):
         ]
 
 
-# NOTE (verify before the real Task 10 run): `--backend=cpu` and `--prompt`
-# are confirmed against the official LiteRT-LM CLI docs, but `--max_decode_steps`
-# and `--num_threads` are NOT documented and may differ by litert-lm version.
-# Before the real run, execute `litert-lm run --help` and reconcile the flag
-# names in build_command below. A wrong flag yields n_ok_runs == 0 for litert-lm
-# (llama.cpp is unaffected).
+# Flags reconciled against `litert-lm run --help` (click-based CLI, 2026-05-19):
+# real options are `--backend [cpu|gpu|npu]` (default cpu), `--prompt TEXT`,
+# `--temperature FLOAT`, positional MODEL_REFERENCE. There is NO CLI thread
+# control (LiteRT-LM uses its internal XNNPACK 4-thread default, matching
+# workload.n_threads=4) and NO generate-token cap (runs to EOS); RAM footprint
+# is dominated by weights+KV so `steady_ram` stays a valid comparison. The
+# earlier guessed `--max_decode_steps` / `--num_threads` do not exist and were
+# removed (click would reject them and fail the run).
 class LiteRtLmRunner(Runner):
     name = "litert-lm"
 
@@ -44,7 +46,6 @@ class LiteRtLmRunner(Runner):
             "run",
             str(paths.litertlm_model),
             "--backend=cpu",
-            f"--max_decode_steps={workload.max_new_tokens}",
-            f"--num_threads={workload.n_threads}",
+            "--temperature", str(workload.temperature),
             "--prompt", workload.prompt,
         ]

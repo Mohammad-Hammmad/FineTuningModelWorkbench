@@ -22,10 +22,13 @@ def test_llamacpp_command_uses_cpu_and_fixed_workload(tmp_path):
 
 def test_litertlm_command_uses_cpu_backend(tmp_path):
     r = LiteRtLmRunner()
-    w = Workload(prompt="hi", max_new_tokens=256)
+    w = Workload(prompt="hi", max_new_tokens=256, temperature=0.0)
     cmd = r.build_command(_paths(tmp_path), w)
     assert cmd[0] == "litert-lm"
+    assert cmd[1] == "run"
     assert "--backend=cpu" in cmd
-    assert any("--max_decode_steps=256" == c for c in cmd)
-    assert "hi" in " ".join(cmd)
+    # real CLI flags only: --temperature exists, --max_decode_steps/--num_threads do not
+    assert "--temperature" in cmd and "0.0" in cmd
+    assert not any("max_decode_steps" in c or "num_threads" in c for c in cmd)
+    assert "--prompt" in cmd and "hi" in " ".join(cmd)
     assert r.name == "litert-lm"
