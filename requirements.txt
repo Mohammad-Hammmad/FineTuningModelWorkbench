@@ -1,0 +1,27 @@
+# --- Jupyter / notebook runtime ---
+# VS Code's Jupyter extension provides the UI; only ipykernel is needed.
+# (The full `jupyter`/jupyterlab metapackage fails on Windows without
+#  long-path support, so it is intentionally NOT listed here.)
+ipykernel
+
+# --- Config / secrets ---
+python-dotenv
+
+# --- Hosted LLM API clients ---
+anthropic
+openai
+
+# --- Hugging Face stack (local + hosted models) ---
+huggingface_hub
+transformers
+datasets
+accelerate
+numpy
+# torch is installed from the CUDA index, NOT plain PyPI (PyPI gives a CPU-only
+# build). Reinstall with:
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+torch  # 2.6.0+cu124 — RTX 3060 / CUDA 12.4
+
+# --- Utilities for testing/comparing outputs ---
+pandas
+tqdm
